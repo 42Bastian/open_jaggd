@@ -10,6 +10,7 @@
 #include <inttypes.h>
 
 #include "opts.h"
+#include "netmode.h"
 
 static void usage(void)
 {
@@ -32,6 +33,14 @@ static void usage(void)
 	       "in bytes (default 128)\n");
 	printf("-x addr    Execute from address\n");
 	printf("-xr        Execute via reboot\n\n");
+
+	printf("Server/client mode --\n");
+	printf("-s         Run as server, execute commands received from "
+	       "clients\n");
+	printf("-c         Run as client, send commands to a server\n");
+	printf("--ip addr  Server address to bind/connect to "
+	       "(default " NET_DEFAULT_IP ")\n");
+	printf("--port n   Server port (default " NET_DEFAULT_PORT ")\n\n");
 
 	printf("Prefix numbers with '$' or '0x' for hex, otherwise decimal is "
 	       "assumed.\n");
@@ -288,7 +297,7 @@ bool ParseOptions(int argc, char *argv[],
 				break;
 			}
 
-			nameLen = strlen(argv[i]);
+			nameLen = strlen(argv[i]) + 1;
 
 			outWriteFileName = malloc(nameLen);
 

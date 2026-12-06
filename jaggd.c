@@ -20,6 +20,7 @@
 #include "usberr.h"
 #include "fileio.h"
 #include "opts.h"
+#include "netmode.h"
 
 libusb_device_handle *IsJagGD(libusb_device *dev)
 {
@@ -133,7 +134,7 @@ static bool CheckMemRange(const char *addrType, uint32_t addr)
 	return false;
 }
 
-int main(int argc, char *argv[])
+static int RunCommand(int argc, char *argv[])
 {
 	libusb_context *usbctx = NULL;
 	libusb_device_handle *hGD = NULL;
@@ -218,9 +219,6 @@ int main(int argc, char *argv[])
 		 * Exec addr, BE, or 0x00008419 for exec-only */
 		0x00, 0x00, 0x84, 0x19
 	};
-
-	printf("JagGD Version %d.%d.%d\n\n",
-	       JAGGD_MAJOR, JAGGD_MINOR, JAGGD_MICRO);
 
 	if (!ParseOptions(argc, argv, &oReset, &oDebug, &oBoot, &oBootRom,
 			  &oFileName, &oBase, &oSize, &oOffset, &oExec,
@@ -546,5 +544,73 @@ cleanup:
 	free(oEepromName); oEepromName = NULL;
 	free(oFileName); oFileName = NULL;
 
+	return exitCode;
+}
+
+int main(int argc, char *argv[])
+{
+	const char *ip = NET_DEFAULT_IP;
+	const char *port = NET_DEFAULT_PORT;
+	bool server = false;
+	bool client = false;
+	char **cmdArgv;
+	int cmdArgc = 1;
+	int exitCode;
+	int i;
+
+	printf("JagGD Version %d.%d.%d\n\n",
+	       JAGGD_MAJOR, JAGGD_MINOR, JAGGD_MICRO);
+
+	/* Strip the server/client options, keep the rest as the command */
+	cmdArgv = calloc(argc + 1, sizeof(char *));
+	if (!cmdArgv) {
+		fprintf(stderr, "Out of memory\n");
+		return -1;
+	}
+	cmdArgv[0] = argv[0];
+
+	for (i = 1; i < argc; i++) {
+		if (!strcmp(argv[i], "-s")) {
+			server = true;
+		} else if (!strcmp(argv[i], "-c")) {
+			client = true;
+		} else if (!strcmp(argv[i], "--ip") ||
+			   !strcmp(argv[i], "--port")) {
+			if (i + 1 >= argc) {
+				fprintf(stderr, "%s requires an argument\n",
+					argv[i]);
+				free(cmdArgv);
+				return -1;
+			}
+			if (argv[i][2] == 'i') ip = argv[++i];
+			else port = argv[++i];
+		} else if (!strncmp(argv[i], "--ip=", 5)) {
+			ip = argv[i] + 5;
+		} else if (!strncmp(argv[i], "--port=", 7)) {
+			port = argv[i] + 7;
+		} else {
+			cmdArgv[cmdArgc++] = argv[i];
+		}
+	}
+	cmdArgv[cmdArgc] = NULL;
+
+	if (server && client) {
+		fprintf(stderr, "-s and -c are mutually exclusive\n");
+		exitCode = -1;
+	} else if (server) {
+		if (cmdArgc > 1) {
+			fprintf(stderr, "Server mode takes no commands; "
+				"send them with -c\n");
+			exitCode = -1;
+		} else {
+			exitCode = RunServer(ip, port, RunCommand);
+		}
+	} else if (client) {
+		exitCode = RunClient(ip, port, cmdArgc, cmdArgv);
+	} else {
+		exitCode = RunCommand(cmdArgc, cmdArgv);
+	}
+
+	free(cmdArgv);
 	return exitCode;
 }

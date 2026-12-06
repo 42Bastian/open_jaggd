@@ -22,7 +22,7 @@ CDEFS += -DJAGGD_MAJOR=$(JAGGD_MAJOR) \
 
 CPPFLAGS += $(CDEFS)
 
-OBJECTS = jaggd.o fileio.o opts.o
+OBJECTS = jaggd.o fileio.o opts.o netmode.o
 DEPS = $(patsubst %.o,.%.dep,$(OBJECTS))
 PROGS = jaggd
 
